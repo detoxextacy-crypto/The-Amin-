@@ -33,6 +33,7 @@ content:
           - { name: name, label: Name, type: string }
           - { name: location, label: Location, type: string }
           - { name: email, label: Email, type: string }
+          - { name: phone, label: Phone, type: string }
           - { name: practices, label: Practices, type: string, list: true }
           - { name: homeStatement, label: Home page text, type: text }
           - { name: statement, label: Artist statement, type: text }
