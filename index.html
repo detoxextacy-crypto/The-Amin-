@@ -54,6 +54,14 @@
     </section>
   </main>
   <footer class="site-footer"><a class="wordmark" href="index.html">MOHAMMAD AMIN<span>ARTIST / LEBANON</span></a><span>© <span id="year"></span> · All works and images belong to the artist.</span><a href="contact.html">Get in touch ↗</a></footer>
+  <div class="viewer" id="viewer" aria-hidden="true">
+    <div class="viewer-top"><span id="viewerCounter" class="mono">01 / 01</span><div class="viewer-actions"><button id="infoToggle">Information +</button><button id="zoomReset">Reset view</button><button id="viewerClose" aria-label="Close viewer">Close ×</button></div></div>
+    <button class="viewer-arrow prev" id="viewerPrev" aria-label="Previous artwork">←</button>
+    <div class="viewer-stage" id="viewerStage"><img id="viewerImage" alt=""><div class="viewer-empty" id="viewerEmpty">Artwork image not added yet.</div></div>
+    <button class="viewer-arrow next" id="viewerNext" aria-label="Next artwork">→</button>
+    <aside class="viewer-info" id="viewerInfo" aria-hidden="true"><p class="eyebrow" id="viewerCategory"></p><h2 id="viewerTitle"></h2><p class="viewer-meta" id="viewerMeta"></p><p id="viewerDescription"></p></aside>
+    <div class="viewer-bottom"><span>Pinch / double tap to zoom · Drag to move · Swipe to navigate</span><span>ESC to close</span></div>
+  </div>
   <script src="content.js"></script><script src="site.js"></script>
 </body>
 </html>

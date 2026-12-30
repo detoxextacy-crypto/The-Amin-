@@ -1,37 +1,275 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portfolio Editor — Mohammad Amin</title>
-<style>
-:root{--paper:#eeeae2;--ink:#292923;--muted:#77766d;--line:#cbc5b9;--accent:#a34e36}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.top{padding:22px 5vw;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:15px}.brand{font:12px monospace;letter-spacing:.08em}.brand small{display:block;color:var(--muted);margin-top:5px}.wrap{max-width:1050px;margin:auto;padding:35px 5vw 80px}.intro h1{font:clamp(35px,7vw,66px)/1.02 Georgia,serif;font-weight:400;margin:10px 0}.intro p{color:var(--muted);max-width:600px}.panel{background:#f7f4ee;border:1px solid var(--line);padding:24px;margin:22px 0}.panel h2{font:27px Georgia,serif;font-weight:400;margin:0 0 18px}.field{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}.field label,.hint{font:10px monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}input,textarea,select{width:100%;border:1px solid var(--line);background:#fffdf8;padding:12px;font:14px inherit;color:var(--ink);border-radius:0}textarea{min-height:100px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}button{border:1px solid var(--ink);background:var(--ink);color:#f5f1e9;padding:12px 17px;font:11px monospace;cursor:pointer}button.secondary{background:transparent;color:var(--ink)}button.danger{background:transparent;color:#9b3d2d;border-color:#9b3d2d}.workrow{border-top:1px solid var(--line);padding:15px 0;display:flex;gap:15px;align-items:center}.thumb{width:64px;height:70px;background:#ddd7cb;object-fit:cover}.workrow strong{font:18px Georgia,serif;font-weight:400}.workrow small{display:block;color:var(--muted);font:10px monospace}.workrow .grow{flex:1;min-width:0}.workrow button{padding:8px 10px}.notice{padding:14px;background:#e7e0d3;color:#50483c;font-size:13px}.status{font:11px monospace;color:var(--muted);margin-top:12px}.pill{display:inline-block;border:1px solid var(--line);padding:5px 8px;font:10px monospace;margin:3px}.hidden{display:none!important}@media(max-width:650px){.grid{grid-template-columns:1fr}.panel{padding:18px}.workrow{flex-wrap:wrap}.workrow .grow{min-width:50%}.top{align-items:flex-start}}
-</style></head><body>
-<header class="top"><div class="brand">MOHAMMAD AMIN / PORTFOLIO EDITOR<small>CONTENT MANAGEMENT — NO CODING</small></div><a href="index.html">← View website</a></header>
-<main class="wrap">
-<section class="intro"><span class="hint">Private editing workspace</span><h1>Manage your<br><i>portfolio.</i></h1><p>Edit your artwork, descriptions, categories and artist statement using these forms. When finished, download an updated website package and replace the files in your GitHub repository.</p></section>
-<div class="notice">This editor works on the published website. Your changes are not live until you download the updated package and upload its contents to GitHub. Keep your original ZIP as a backup.</div>
-<section class="panel"><h2>Artist details</h2><div class="grid"><div class="field"><label>Artist name</label><input id="name"></div><div class="field"><label>Location</label><input id="location"></div><div class="field"><label>Email</label><input id="email" type="email"></div><div class="field"><label>Practices (separate with commas)</label><input id="practices"></div></div><div class="field"><label>Homepage introduction</label><textarea id="homeStatement"></textarea></div><div class="field"><label>Artist statement</label><textarea id="statement" rows="8"></textarea></div></section>
-<section class="panel"><h2>Categories</h2><div id="categoryList"></div><div class="field"><label>Add a category</label><input id="newCategory" placeholder="e.g. Photography"></div><button class="secondary" id="addCategory">+ Add category</button></section>
-<section class="panel"><h2>Artwork archive</h2><p class="hint">Select a work to edit it, or add a new one.</p><div id="workList"></div><div class="actions"><button id="newWork">+ Add artwork</button></div></section>
-<section class="panel hidden" id="editPanel"><h2 id="formHeading">New artwork</h2><input type="hidden" id="workId"><div class="grid"><div class="field"><label>Title</label><input id="title" placeholder="Artwork title"></div><div class="field"><label>Category</label><select id="category"></select></div><div class="field"><label>Year</label><input id="year" placeholder="2026"></div><div class="field"><label>Medium</label><input id="medium" placeholder="Oil on canvas"></div><div class="field"><label>Dimensions</label><input id="dimensions" placeholder="60 × 80 cm"></div><div class="field"><label>Short description</label><input id="shortDescription" placeholder="One line about the work"></div></div><div class="field"><label>Full description (optional)</label><textarea id="description" rows="5"></textarea></div><div class="field"><label>Artwork image</label><input id="imageFile" type="file" accept="image/*"><span class="hint" id="imageName">No new image selected</span></div><div class="actions"><button id="saveWork">Save artwork</button><button class="secondary" id="cancelEdit">Cancel</button><button class="danger" id="deleteWork">Delete artwork</button></div></section>
-<section class="panel"><h2>Export updated website</h2><p>Download a complete ZIP containing your current website, updated artwork information and any new images you selected.</p><div class="actions"><button id="export">Download updated website ZIP</button></div><div class="status" id="status">Loading portfolio data…</div></section>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script>
-let data, pendingImage=null, pendingName="";
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function id(){return "work-"+Date.now().toString(36)}
-async function load(){try{const r=await fetch("content.js",{cache:"no-store"});if(!r.ok)throw Error("Could not load content.js");const t=await r.text();const match=t.match(/window\.PORTFOLIO\s*=\s*([\s\S]*);\s*$/);if(!match)throw Error("Portfolio data could not be read");data=JSON.parse(match[1]);$("status").textContent="Portfolio loaded. You can edit it now.";fillArtist();renderCategories();renderWorks()}catch(e){$("status").textContent=e.message+" — open this editor from the published website, not from the Files app."}}
-function fillArtist(){let a=data.artist||{};["name","location","email","homeStatement","statement"].forEach(k=>$(k).value=a[k]||"");$("practices").value=(a.practices||[]).join(", ")}
-function saveArtist(){data.artist=data.artist||{};["name","location","email","homeStatement","statement"].forEach(k=>data.artist[k]=$(k).value);data.artist.practices=$("practices").value.split(",").map(x=>x.trim()).filter(Boolean)}
-function renderCategories(){let cats=data.categories||["All"];$("categoryList").innerHTML=cats.filter(c=>c!=="All").map(c=>`<span class="pill">${esc(c)} <button class="danger" data-remove-cat="${esc(c)}" style="padding:2px 5px">×</button></span>`).join("");$("category").innerHTML=cats.filter(c=>c!=="All").map(c=>`<option>${esc(c)}</option>`).join("");$("categoryList").querySelectorAll("[data-remove-cat]").forEach(b=>b.onclick=()=>{const c=b.dataset.removeCat;if(data.artworks.some(w=>w.category===c)){alert("Move or delete artworks in this category first.");return}data.categories=data.categories.filter(x=>x!==c);renderCategories()})}
-function renderWorks(){$("workList").innerHTML=(data.artworks||[]).length?data.artworks.map(w=>`<div class="workrow"><img class="thumb" src="${esc(w.image||"")}" onerror="this.style.opacity=.15"><div class="grow"><strong>${esc(w.title||"Untitled")}</strong><small>${esc(w.category||"")} · ${esc(w.year||"")}</small></div><button class="secondary" data-edit="${esc(w.id)}">Edit</button></div>`).join(""):`<p class="hint">No artworks added yet. Select “Add artwork” to begin.</p>`;$("workList").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editWork(b.dataset.edit))}
-function editWork(workId){const w=data.artworks.find(x=>x.id===workId);if(!w)return;$("editPanel").classList.remove("hidden");$("formHeading").textContent="Edit artwork";$("workId").value=w.id;["title","year","medium","dimensions","shortDescription","description"].forEach(k=>$(k).value=w[k]||"");$("category").value=w.category||data.categories[1]||"Painting";$("imageName").textContent=w.image||"No image";$("deleteWork").classList.remove("hidden");pendingImage=null;pendingName="";$("editPanel").scrollIntoView({behavior:"smooth"})}
-function newWork(){$("editPanel").classList.remove("hidden");$("formHeading").textContent="New artwork";$("workId").value=id();["title","year","medium","dimensions","shortDescription","description"].forEach(k=>$(k).value="");$("imageName").textContent="No image selected";$("deleteWork").classList.add("hidden");pendingImage=null;pendingName="";$("editPanel").scrollIntoView({behavior:"smooth"})}
-$("addCategory").onclick=()=>{let c=$("newCategory").value.trim();if(!c)return;if(c!=="All"&&!data.categories.includes(c))data.categories.push(c);$("newCategory").value="";renderCategories()};
-$("newWork").onclick=newWork;$("cancelEdit").onclick=()=>$("editPanel").classList.add("hidden");
-$("imageFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;pendingImage=await f.arrayBuffer();pendingName=f.name.replace(/[^a-zA-Z0-9._-]/g,"-");$("imageName").textContent=f.name};
-$("saveWork").onclick=()=>{let wid=$("workId").value;let w=data.artworks.find(x=>x.id===wid)||{id:wid};["title","year","medium","dimensions","shortDescription","description"].forEach(k=>w[k]=$(k).value.trim());w.category=$("category").value;w.alt=w.title;if(pendingImage){let ext=(pendingName.split(".").pop()||"jpg").toLowerCase();let base=(w.title||"artwork").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");w.image=base+"-"+wid.slice(-5)+"."+ext;w._newImage={name:w.image,bytes:pendingImage}}if(!data.artworks.some(x=>x.id===wid))data.artworks.push(w);$("editPanel").classList.add("hidden");renderWorks();$("status").textContent="Artwork saved in this editor. Export the ZIP to keep the changes."};
-$("deleteWork").onclick=()=>{let wid=$("workId").value;if(confirm("Delete this artwork from the portfolio?")){data.artworks=data.artworks.filter(w=>w.id!==wid);data.featuredIds=(data.featuredIds||[]).filter(x=>x!==wid);$("editPanel").classList.add("hidden");renderWorks()}};
-function jsContent(){let clean=JSON.parse(JSON.stringify(data,(k,v)=>k==="_newImage"?undefined:v));return "/* Updated with the visual portfolio editor. */\nwindow.PORTFOLIO = "+JSON.stringify(clean,null,2)+";\n"}
-$("export").onclick=async()=>{try{saveArtist();if(!window.JSZip)throw Error("ZIP library did not load. Check your internet connection.");const zip=new JSZip();const paths=["index.html","collection.html","about.html","contact.html","editor.html","style.css","site.js","content.js","CUSTOMIZATION-GUIDE.txt","painting-cover.svg","drawing-cover.svg","sculpture-cover.svg","glass-cover.svg","jewelry-cover.svg"];for(const p of paths){const r=await fetch(p);if(!r.ok)throw Error("Could not fetch "+p);zip.file(p,await r.blob())}zip.file("content.js",jsContent());(data.artworks||[]).forEach(w=>{if(w._newImage)zip.file(w._newImage.name,w._newImage.bytes)});const blob=await zip.generateAsync({type:"blob"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mohammad-amin-portfolio-updated.zip";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);$("status").textContent="Your updated ZIP has been created. Upload its contents to GitHub to publish."}catch(e){$("status").textContent=e.message}};
-load();
-</script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#eeeae2">
+  <title>Portfolio Editor — Mohammad Amin</title>
+  <style>
+    :root{--paper:#eeeae2;--ink:#292923;--muted:#77766d;--line:#cbc5b9;--accent:#a34e36}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .top{padding:22px 5vw;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:15px}
+    .brand{font:12px monospace;letter-spacing:.08em}.brand small{display:block;color:var(--muted);margin-top:5px}
+    .wrap{max-width:1050px;margin:auto;padding:35px 5vw 80px}
+    .intro h1{font:clamp(35px,7vw,66px)/1.02 Georgia,serif;font-weight:400;margin:10px 0}
+    .intro p{color:var(--muted);max-width:600px}
+    .panel{background:#f7f4ee;border:1px solid var(--line);padding:24px;margin:22px 0}
+    .panel h2{font:27px Georgia,serif;font-weight:400;margin:0 0 18px}
+    .field{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}
+    .field label,.hint{font:10px monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+    input,textarea,select{width:100%;border:1px solid var(--line);background:#fffdf8;padding:12px;font:inherit;color:var(--ink);border-radius:0}
+    textarea{min-height:100px;resize:vertical}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+    button{border:1px solid var(--ink);background:var(--ink);color:#f5f1e9;padding:12px 17px;font:11px monospace;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    button.secondary{background:transparent;color:var(--ink)}
+    button.danger{background:transparent;color:#9b3d2d;border-color:#9b3d2d}
+    .workrow{border-top:1px solid var(--line);padding:15px 0;display:flex;gap:15px;align-items:center}
+    .thumb{width:64px;height:70px;background:#ddd7cb;object-fit:cover}
+    .workrow strong{font:18px Georgia,serif;font-weight:400}
+    .workrow small{display:block;color:var(--muted);font:10px monospace}
+    .workrow .grow{flex:1;min-width:0}.workrow button{padding:8px 10px}
+    .notice{padding:14px;background:#e7e0d3;color:#50483c;font-size:13px}
+    .status{font:11px monospace;color:var(--muted);margin-top:12px}
+    .pill{display:inline-block;border:1px solid var(--line);padding:5px 8px;font:10px monospace;margin:3px}
+    .hidden{display:none!important}
+    @media(max-width:650px){.grid{grid-template-columns:1fr}.panel{padding:18px}.workrow{flex-wrap:wrap}.workrow .grow{min-width:50%}.top{align-items:flex-start}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">MOHAMMAD AMIN / PORTFOLIO EDITOR<small>CONTENT MANAGEMENT — NO CODING</small></div>
+    <a href="index.html">← View website</a>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <span class="hint">Private editing workspace</span>
+      <h1>Manage your<br><i>portfolio.</i></h1>
+      <p>Add pictures and descriptions any time. Saving publishes them to your website.</p>
+    </section>
+    <section class="panel">
+      <h2>Connect to GitHub</h2>
+      <div class="grid">
+        <div class="field"><label for="owner">GitHub username</label><input id="owner" autocapitalize="off" autocomplete="username"></div>
+        <div class="field"><label for="repo">Repository name</label><input id="repo" autocapitalize="off"></div>
+      </div>
+      <div class="field">
+        <label for="token">Fine-grained access token</label>
+        <input id="token" type="password" autocomplete="off">
+        <span class="hint">Use a token with Contents read/write access to this repository. It is not saved after you close this page.</span>
+      </div>
+      <div class="actions"><button id="connect" type="button">Connect</button><button class="secondary" id="forget" type="button">Clear token</button></div>
+      <div class="status" id="status" role="status">Connect to start.</div>
+    </section>
+    <div id="app" class="hidden">
+      <section class="panel">
+        <h2>Artist details</h2>
+        <div class="grid">
+          <div class="field"><label for="name">Artist name</label><input id="name"></div>
+          <div class="field"><label for="location">Location</label><input id="location"></div>
+          <div class="field"><label for="email">Email</label><input id="email" type="email"></div>
+          <div class="field"><label for="practices">Practices (separate with commas)</label><input id="practices"></div>
+        </div>
+        <div class="field"><label for="homeStatement">Homepage introduction</label><textarea id="homeStatement"></textarea></div>
+        <div class="field"><label for="statement">Artist statement</label><textarea id="statement" rows="8"></textarea></div>
+      </section>
+      <section class="panel">
+        <h2>Categories</h2>
+        <div id="categoryList"></div>
+        <div class="field"><label for="newCategory">Add a category</label><input id="newCategory" placeholder="e.g. Photography"></div>
+        <button class="secondary" id="addCategory" type="button">+ Add category</button>
+      </section>
+      <section class="panel">
+        <h2>Artwork archive</h2>
+        <p class="hint">Select a work to edit it, or add a new one.</p>
+        <div id="workList"></div>
+        <div class="actions"><button id="newWork" type="button">+ Add artwork</button></div>
+      </section>
+      <section class="panel hidden" id="editPanel">
+        <h2 id="formHeading">New artwork</h2>
+        <input type="hidden" id="workId">
+        <div class="grid">
+          <div class="field"><label for="title">Title</label><input id="title" placeholder="Artwork title"></div>
+          <div class="field"><label for="category">Category</label><select id="category"></select></div>
+          <div class="field"><label for="year">Year</label><input id="year" placeholder="2026"></div>
+          <div class="field"><label for="medium">Medium</label><input id="medium" placeholder="Oil on canvas"></div>
+          <div class="field"><label for="dimensions">Dimensions</label><input id="dimensions" placeholder="60 × 80 cm"></div>
+          <div class="field"><label for="shortDescription">Short description</label><input id="shortDescription" placeholder="One line about the work"></div>
+        </div>
+        <div class="field"><label for="description">Full description (optional)</label><textarea id="description" rows="5"></textarea></div>
+        <div class="field"><label><input id="featured" type="checkbox" style="width:auto"> Show on home page</label></div>
+        <div class="field"><label for="imageFile">Artwork image</label><input id="imageFile" type="file" accept="image/*"><span class="hint" id="imageName">No new image selected</span></div>
+        <div class="actions">
+          <button id="saveWork" type="button">Save artwork</button>
+          <button class="secondary" id="cancelEdit" type="button">Cancel</button>
+          <button class="danger" id="deleteWork" type="button">Delete artwork</button>
+        </div>
+      </section>
+      <section class="panel"><div class="actions" style="margin:0"><button id="publish" type="button">Publish details and categories</button></div></section>
+    </div>
+  </main>
+  <div id="toast" role="status" class="notice hidden" style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));border:1px solid var(--line)"></div>
+  <script>
+    let data, pendingImage=null, busy=false, contentSha="";
+    const $=id=>document.getElementById(id);
+    const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const say=message=>{$("status").textContent=message;$("toast").textContent=message;$("toast").classList.remove("hidden")};
+    const newId=()=>"work-"+Date.now().toString(36);
+
+    function apiUrl(path){
+      const owner=encodeURIComponent($("owner").value.trim()),repo=encodeURIComponent($("repo").value.trim());
+      return `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=main&t=${Date.now()}`;
+    }
+    async function api(path,body){
+      const url=apiUrl(encodeURIComponent(path));
+      const response=await fetch(url,{
+        method:body?"PUT":"GET",
+        headers:{Authorization:"Bearer "+$("token").value.trim(),Accept:"application/vnd.github+json"},
+        body:body?JSON.stringify({...body,branch:"main"}):undefined
+      });
+      if(!response.ok){
+        const messages={401:"The token is invalid or expired.",403:"The token needs Contents read/write access to this repository.",404:"Repository or file not found. Check the username, repository, and token access.",409:"The repository changed elsewhere. Reconnect and try again."};
+        throw Error(messages[response.status]||`GitHub returned ${response.status}: ${response.statusText}`);
+      }
+      return response.json();
+    }
+    function encodeBase64(buffer){
+      const bytes=new Uint8Array(buffer);let binary="";
+      for(let offset=0;offset<bytes.length;offset+=32768)binary+=String.fromCharCode(...bytes.subarray(offset,offset+32768));
+      return btoa(binary);
+    }
+    async function load(){
+      if(busy)return;
+      const owner=$("owner").value.trim(),repo=$("repo").value.trim(),token=$("token").value.trim();
+      if(!owner||!repo||!token){say("Enter the GitHub username, repository, and access token.");return}
+      busy=true;$("connect").disabled=true;
+      try{
+        say("Connecting…");
+        const file=await api("content.js");
+        const source=new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g,"")),char=>char.charCodeAt(0)));
+        const match=source.match(/window\.PORTFOLIO\s*=\s*([\s\S]*);\s*$/);
+        if(!match)throw Error("Portfolio data could not be read from content.js.");
+        data=JSON.parse(match[1]);
+        data.artworks=Array.isArray(data.artworks)?data.artworks:[];
+        data.categories=Array.isArray(data.categories)?data.categories:["All"];
+        data.featuredIds=Array.isArray(data.featuredIds)?data.featuredIds:[];
+        contentSha=file.sha;
+        try{localStorage.setItem("gh-owner",owner);localStorage.setItem("gh-repo",repo)}catch{}
+        fillArtist();renderCategories();renderWorks();$("app").classList.remove("hidden");say("Connected.");
+      }catch(error){say(error.message)}
+      finally{busy=false;$("connect").disabled=false}
+    }
+    function fillArtist(){
+      const artist=data.artist||{};
+      ["name","location","email","homeStatement","statement"].forEach(key=>$(key).value=artist[key]||"");
+      $("practices").value=(artist.practices||[]).join(", ");
+    }
+    function saveArtist(){
+      data.artist=data.artist||{};
+      ["name","location","email","homeStatement","statement"].forEach(key=>data.artist[key]=$(key).value);
+      data.artist.practices=$("practices").value.split(",").map(value=>value.trim()).filter(Boolean);
+    }
+    function renderCategories(){
+      const categories=data.categories.filter(category=>category!=="All");
+      $("categoryList").innerHTML=categories.map(category=>`<span class="pill">${esc(category)} <button class="danger" type="button" data-remove-cat="${esc(category)}" style="padding:2px 5px">×</button></span>`).join("");
+      $("category").innerHTML=categories.map(category=>`<option value="${esc(category)}">${esc(category)}</option>`).join("");
+      $("categoryList").querySelectorAll("[data-remove-cat]").forEach(button=>button.addEventListener("click",()=>{
+        const category=button.dataset.removeCat;
+        if(data.artworks.some(work=>work.category===category)){alert("Move or delete artworks in this category first.");return}
+        data.categories=data.categories.filter(item=>item!==category);renderCategories();
+      }));
+    }
+    function renderWorks(){
+      $("workList").innerHTML=data.artworks.length?data.artworks.map(work=>`<div class="workrow"><img class="thumb" src="${esc(work.image||"")}" alt="" onerror="this.style.opacity=.15"><div class="grow"><strong>${esc(work.title||"Untitled")}</strong><small>${esc(work.category||"")} · ${esc(work.year||"")}</small></div><button class="secondary" type="button" data-edit="${esc(work.id)}">Edit</button></div>`).join(""):`<p class="hint">No artworks added yet. Select “Add artwork” to begin.</p>`;
+      $("workList").querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>editWork(button.dataset.edit)));
+    }
+    function editWork(workId){
+      const work=data.artworks.find(item=>item.id===workId);if(!work)return;
+      $("editPanel").classList.remove("hidden");$("formHeading").textContent="Edit artwork";$("workId").value=work.id;
+      $("imageFile").value="";$("featured").checked=data.featuredIds.includes(work.id);
+      ["title","year","medium","dimensions","shortDescription","description"].forEach(key=>$(key).value=work[key]||"");
+      $("category").value=work.category||data.categories[1]||"";
+      $("imageName").textContent=work.image||"No image";$("deleteWork").classList.remove("hidden");
+      pendingImage=null;$("editPanel").scrollIntoView({behavior:"smooth"});
+    }
+    function newWork(){
+      $("editPanel").classList.remove("hidden");$("formHeading").textContent="New artwork";$("workId").value=newId();
+      $("imageFile").value="";$("featured").checked=false;
+      ["title","year","medium","dimensions","shortDescription","description"].forEach(key=>$(key).value="");
+      $("imageName").textContent="No image selected";$("deleteWork").classList.add("hidden");
+      pendingImage=null;$("editPanel").scrollIntoView({behavior:"smooth"});
+    }
+    async function prepareImage(file){
+      const url=URL.createObjectURL(file),image=new Image();
+      try{
+        image.src=url;await image.decode();
+        const ratio=Math.min(1,2000/Math.max(image.width,image.height));
+        const canvas=document.createElement("canvas");canvas.width=Math.round(image.width*ratio);canvas.height=Math.round(image.height*ratio);
+        const context=canvas.getContext("2d");if(!context)throw Error("Could not prepare this image.");
+        context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+        if(!blob)throw Error("Could not convert this image to JPEG.");
+        return await blob.arrayBuffer();
+      }finally{URL.revokeObjectURL(url)}
+    }
+    async function publish(){
+      if(busy)return false;
+      busy=true;$("publish").disabled=true;$("saveWork").disabled=true;
+      try{
+        saveArtist();say("Publishing… keep this page open.");
+        for(const work of data.artworks){
+          if(!work._newImage)continue;
+          await api(work._newImage.name,{message:"Add artwork image",content:encodeBase64(work._newImage.bytes)});
+          delete work._newImage;
+        }
+        const source="window.PORTFOLIO = "+JSON.stringify(data,(key,value)=>key==="_newImage"?undefined:value,2)+";\n";
+        const result=await api("content.js",{message:"Update portfolio",sha:contentSha,content:encodeBase64(new TextEncoder().encode(source))});
+        contentSha=result.content.sha;say("Published. It may take a few minutes to appear on your site.");renderWorks();return true;
+      }catch(error){say(error.message+" Changes were not fully published.");return false}
+      finally{busy=false;$("publish").disabled=false;$("saveWork").disabled=false}
+    }
+
+    $("connect").addEventListener("click",load);
+    $("forget").addEventListener("click",()=>{$("token").value="";$("token").focus();say("Token cleared from this page.")});
+    $("addCategory").addEventListener("click",()=>{
+      const category=$("newCategory").value.trim();
+      if(!category)return;
+      if(category!=="All"&&!data.categories.includes(category))data.categories.push(category);
+      $("newCategory").value="";renderCategories();
+    });
+    $("newWork").addEventListener("click",newWork);
+    $("cancelEdit").addEventListener("click",()=>$("editPanel").classList.add("hidden"));
+    $("imageFile").addEventListener("change",async event=>{
+      const file=event.target.files[0];if(!file)return;
+      pendingImage=null;$("imageName").textContent="Preparing image…";
+      try{pendingImage=await prepareImage(file);$("imageName").textContent=file.name}
+      catch(error){$("imageName").textContent=error.message}
+    });
+    $("saveWork").addEventListener("click",async()=>{
+      const workId=$("workId").value,work=data.artworks.find(item=>item.id===workId)||{id:workId};
+      ["title","year","medium","dimensions","shortDescription","description"].forEach(key=>work[key]=$(key).value.trim());
+      work.category=$("category").value;work.alt=work.title;
+      if(pendingImage){work.image=`art-${workId}-${Date.now().toString(36)}.jpg`;work._newImage={name:work.image,bytes:pendingImage};pendingImage=null}
+      data.featuredIds=data.featuredIds.filter(id=>id!==workId);
+      if($("featured").checked)data.featuredIds.unshift(workId);
+      if(!data.artworks.some(item=>item.id===workId))data.artworks.push(work);
+      $("editPanel").classList.add("hidden");$("imageFile").value="";renderWorks();await publish();
+    });
+    $("deleteWork").addEventListener("click",async()=>{
+      const workId=$("workId").value;
+      if(!confirm("Delete this artwork from the portfolio?"))return;
+      data.artworks=data.artworks.filter(work=>work.id!==workId);
+      data.featuredIds=data.featuredIds.filter(id=>id!==workId);
+      $("editPanel").classList.add("hidden");renderWorks();await publish();
+    });
+    $("publish").addEventListener("click",publish);
+    if(location.hostname.endsWith(".github.io")){
+      $("owner").value=location.hostname.split(".")[0];
+      $("repo").value=location.pathname.split("/").filter(Boolean)[0]||$("owner").value;
+    }
+    try{$("owner").value=localStorage.getItem("gh-owner")||$("owner").value;$("repo").value=localStorage.getItem("gh-repo")||$("repo").value}catch{}
+  </script>
+</body>
+</html>
