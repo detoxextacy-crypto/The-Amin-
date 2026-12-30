@@ -1,89 +1,20 @@
-MOHAMMAD AMIN — PORTFOLIO V2
-=============================
+MOHAMMAD AMIN — PORTFOLIO
+=========================
 
-THIS IS A NEW BUILD
-The design and page structure have been rebuilt. The site is responsive and includes an artwork viewer with zoom, pan, swipe navigation, previous/next controls, and optional artwork information.
+EDIT YOUR PORTFOLIO
+-------------------
+1. Sign in at https://app.pagescms.org/ with GitHub.
+2. Open this repository.
+3. Select Portfolio > Artworks.
 
-FILES
+Pages CMS lets you update artwork, artist information, pictures and featured works without editing code.
+
+PAGES
 -----
 index.html                 Home page
 collection.html            Artwork archive and category filters
 about.html                 Artist statement and practice
 contact.html               Contact page
-content.js                 Edit your name, statement, categories and artwork entries here
-assets/style.css           All visual styling and font-size controls
-assets/site.js             Gallery, navigation and viewer interactions
-assets/images/             Put your artwork images here
-
-ADD YOUR ARTWORK
-----------------
-1. Put image files in assets/images/. JPG, PNG and WebP are recommended.
-2. Open content.js.
-3. Inside the artworks array, add an object using this structure:
-
-{
-  id: "work-01",
-  title: "The title",
-  category: "Painting",
-  year: "2026",
-  medium: "Oil on canvas",
-  dimensions: "60 × 80 cm",
-  image: "assets/images/my-painting.jpg",
-  alt: "A short visual description",
-  shortDescription: "A short line under the gallery thumbnail.",
-  description: "A longer description shown only when Information + is opened."
-}
-
-4. Add the category to the categories list if it does not already exist.
-5. Add the artwork id to featuredIds if you want it on the homepage.
-
-EDIT THE TEXT
---------------
-All artist text is in content.js under artist:
-- homeStatement
-- statement
-- location
-- email
-- practices
-
-CHANGE FONT SIZE
-----------------
-Open assets/style.css and find:
---type-scale:1.12;
-Change 1.12 to 1.2 or 1.3 to increase the overall text size.
-
-VIEWER CONTROLS
----------------
-- Tap an artwork to open the viewer.
-- Swipe left/right to move between works.
-- Pinch to zoom on touch screens.
-- Double-tap to zoom in/out.
-- Drag to move around a zoomed image.
-- Use Previous / Next arrows.
-- Information + opens the optional description panel.
-- Reset view returns the image to its original scale.
-- Escape closes the viewer on a keyboard.
-
-IMPORTANT
----------
-The package includes functional placeholder states and category artwork placeholders, not your actual paintings. Your own artwork files need to be added to assets/images and referenced in content.js.
-Replace YOUR-EMAIL@example.com in content.js before publishing.
-
-PUBLISH WITH GITHUB PAGES
--------------------------
-Upload the contents of this folder to the root of your GitHub repository.
-Do not upload only the ZIP file.
-Keep the assets folder and its internal structure intact.
-In GitHub: Settings > Pages > Deploy from a branch > main > /(root) > Save.
-
-
-VISUAL EDITOR (NO CODING)
--------------------------
-After publishing the website, open:
-https://YOUR-GITHUB-PAGES-ADDRESS/editor.html
-
-Use the forms to edit the artist details, categories and artwork entries.
-To add a work, select Add artwork, fill in the fields and choose its image.
-When finished, select Download updated website ZIP.
-Upload the contents of that ZIP to the root of your GitHub repository.
-The editor is a static-site editor: it creates an updated package for you; it does not write directly to GitHub.
+content.json               Portfolio content managed by Pages CMS
+style.css                  Visual styling
+site.js                    Gallery, navigation and viewer interactions
