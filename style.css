@@ -34,6 +34,14 @@
 .empty-state{border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .empty-state h3{font-size:clamp(27px,4vw,36px)}
 .empty-state p{max-width:440px;line-height:1.6}
+.practice-categories{padding:90px var(--gutter);border-bottom:1px solid var(--line)}
+.practice-categories .section-heading{margin-bottom:30px}
+.practice-category-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.practice-category{min-height:120px;padding:22px;display:flex;align-items:flex-end;justify-content:space-between;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font:400 19px var(--serif);transition:.25s}
+.practice-category b{font:18px var(--sans);font-weight:400;color:var(--accent)}
+.practice-category:hover,.practice-category:focus-visible{background:var(--ink);color:var(--paper)}
+.practice-category:hover b,.practice-category:focus-visible b{color:var(--paper)}
+@media(max-width:760px){.practice-categories{padding:70px var(--gutter)}.practice-category-list{grid-template-columns:repeat(2,minmax(0,1fr))}.practice-category{min-height:96px;padding:17px;font-size:17px}}
 @media(max-width:760px){
   .hero-art{height:70vw;min-height:280px;max-height:520px}
   .work-image{height:auto;aspect-ratio:4/5}

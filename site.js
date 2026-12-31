@@ -235,6 +235,26 @@
     const statement = $("#homeStatement");
     if (statement) statement.textContent = data.artist?.homeStatement || "";
 
+    const categoryList = $("#practiceCategories");
+    if (categoryList) {
+      const categories = [...new Set([
+        ...(Array.isArray(data.categories) ? data.categories : []),
+        ...works.map(work => work.category).filter(Boolean)
+      ])].filter(category => category && category !== "All");
+      categoryList.replaceChildren();
+      categories.forEach(category => {
+        const link = document.createElement("a");
+        link.className = "practice-category";
+        link.href = `collection.html?category=${encodeURIComponent(category)}`;
+        const label = document.createElement("span");
+        label.textContent = category;
+        const arrow = document.createElement("b");
+        arrow.textContent = "↗";
+        link.append(label, arrow);
+        categoryList.append(link);
+      });
+    }
+
     const featured = (data.featuredIds || []).map(id => works.find(work => work.id === id)).filter(Boolean);
     renderCards($("#featuredGrid"), featured.length ? featured : works.slice(0, 3),
       "A portfolio in progress", "Selected works will appear here as they are added.");
@@ -311,9 +331,22 @@
         item.classList.toggle("active", active);
         item.setAttribute("aria-pressed", String(active));
       });
-      render(button.dataset.filter);
+      const selected = button.dataset.filter;
+      const params = new URLSearchParams(window.location.search);
+      if (selected === "All") params.delete("category");
+      else params.set("category", selected);
+      const query = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+      render(selected);
     });
-    render("All");
+    const requestedCategory = new URLSearchParams(window.location.search).get("category");
+    const initialCategory = categories.includes(requestedCategory) ? requestedCategory : "All";
+    $$(".filter-btn", filters).forEach(button => {
+      const active = button.dataset.filter === initialCategory;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    render(initialCategory);
   }
 
   function setupAbout() {
