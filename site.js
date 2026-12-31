@@ -1,94 +1,576 @@
-(() => {
-  const data = window.PORTFOLIO || {};
-  const $ = (s, root=document) => root.querySelector(s);
-  const $$ = (s, root=document) => [...root.querySelectorAll(s)];
-  const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+(async () => {
+  const data = await (window.PORTFOLIO_READY || Promise.resolve(window.PORTFOLIO || {}));
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const works = Array.isArray(data.artworks) ? data.artworks : [];
-  let currentList = works.slice(), currentIndex = 0, scale = 1, tx = 0, ty = 0, dragging = false, startX = 0, startY = 0, moved = false, lastTap = 0, pinchStart = 0;
-  const viewer = $("#viewer"), img = $("#viewerImage"), stage = $("#viewerStage");
+  const viewer = $("#viewer");
+  const stage = $("#viewerStage");
+  const viewerImage = $("#viewerImage");
+  let currentList = works;
+  let currentIndex = 0;
+  let opener = null;
+  let pageScrollY = 0;
+  let scale = 1;
+  let translateX = 0;
+  let translateY = 0;
+  let gesture = null;
+  let lastTouchTap = 0;
+  let ignoreDoubleClickUntil = 0;
+  const pointers = new Map();
+  const maxZoom = 5;
 
-  function card(w, i) {
-    const image = w.image ? `<img loading="lazy" src="${escapeHTML(w.image)}" alt="${escapeHTML(w.alt || w.title)}">` : `<div class="work-placeholder"><span>${escapeHTML(w.category || "WORK")}</span><b>Image<br>not added</b></div>`;
-    return `<button class="work-card" data-work-id="${escapeHTML(w.id)}" aria-label="Open ${escapeHTML(w.title)}"><span class="work-image">${image}<span class="open-mark">↗</span></span><span class="work-card-info"><span><b>${escapeHTML(w.title || "Untitled")}</b><small>${escapeHTML(w.medium || w.category || "")}</small></span><small>${escapeHTML(w.year || "")}</small></span></button>`;
+  function makePlaceholder(label) {
+    const placeholder = document.createElement("div");
+    placeholder.className = "work-placeholder";
+    const category = document.createElement("span");
+    category.textContent = label || "WORK";
+    const title = document.createElement("b");
+    title.textContent = "Image not available";
+    placeholder.append(category, title);
+    return placeholder;
   }
-  function openViewer(list, index) {
-    currentList = list; currentIndex = index; renderViewer(); viewer.classList.add("is-open"); viewer.setAttribute("aria-hidden","false"); document.body.classList.add("viewer-open");
+
+  function makeCard(work, list) {
+    const title = work.title || "Untitled";
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "work-card";
+    card.dataset.workId = work.id;
+    card.setAttribute("aria-label", `Open artwork: ${title}`);
+
+    const imageFrame = document.createElement("span");
+    imageFrame.className = "work-image";
+    if (work.image) {
+      const image = document.createElement("img");
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.src = work.image;
+      image.alt = work.alt || title;
+      image.addEventListener("error", () => image.replaceWith(makePlaceholder(work.category)));
+      imageFrame.append(image);
+    } else {
+      imageFrame.append(makePlaceholder(work.category));
+    }
+
+    const openMark = document.createElement("span");
+    openMark.className = "open-mark";
+    openMark.setAttribute("aria-hidden", "true");
+    openMark.textContent = "↗";
+    imageFrame.append(openMark);
+
+    const info = document.createElement("span");
+    info.className = "work-card-info";
+    const titleAndMedium = document.createElement("span");
+    const titleElement = document.createElement("b");
+    titleElement.textContent = title;
+    titleAndMedium.append(titleElement);
+    const medium = work.medium || work.category;
+    if (medium) {
+      const mediumElement = document.createElement("small");
+      mediumElement.textContent = medium;
+      titleAndMedium.append(mediumElement);
+    }
+    info.append(titleAndMedium);
+    if (work.year) {
+      const year = document.createElement("small");
+      year.textContent = work.year;
+      info.append(year);
+    }
+
+    card.append(imageFrame, info);
+    card.addEventListener("click", () => {
+      const index = list.findIndex(item => item.id === work.id);
+      if (index >= 0) openViewer(list, index, card);
+    });
+    return card;
   }
-  function closeViewer() {
-    viewer?.classList.remove("is-open"); viewer?.setAttribute("aria-hidden","true"); document.body.classList.remove("viewer-open"); resetZoom();
+
+  function renderCards(container, list, emptyTitle, emptyText) {
+    if (!container) return;
+    container.replaceChildren();
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      const title = document.createElement("h3");
+      title.textContent = emptyTitle;
+      const message = document.createElement("p");
+      message.textContent = emptyText;
+      empty.append(title, message);
+      container.append(empty);
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    list.forEach(work => fragment.append(makeCard(work, list)));
+    container.append(fragment);
   }
-  function resetZoom() { scale=1; tx=0; ty=0; applyTransform(); }
-  function applyTransform() { if(img) img.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`; }
+
+  function updateImageTransform() {
+    if (viewerImage) {
+      viewerImage.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+    }
+  }
+
+  function clampPan() {
+    if (!stage || !viewerImage) return;
+    const width = viewerImage.clientWidth || stage.clientWidth;
+    const height = viewerImage.clientHeight || stage.clientHeight;
+    const maxX = Math.max(0, (width * scale - stage.clientWidth) / 2);
+    const maxY = Math.max(0, (height * scale - stage.clientHeight) / 2);
+    translateX = Math.max(-maxX, Math.min(maxX, translateX));
+    translateY = Math.max(-maxY, Math.min(maxY, translateY));
+    updateImageTransform();
+  }
+
+  function resetZoom() {
+    scale = 1;
+    translateX = 0;
+    translateY = 0;
+    updateImageTransform();
+  }
+
+  function toggleZoom() {
+    scale = scale === 1 ? 2.5 : 1;
+    translateX = 0;
+    translateY = 0;
+    clampPan();
+  }
+
+  function setText(id, value) {
+    const element = $(`#${id}`);
+    if (element) element.textContent = value || "";
+    return element;
+  }
+
   function renderViewer() {
-    const w = currentList[currentIndex]; if(!w) return;
-    $("#viewerCounter").textContent = `${String(currentIndex+1).padStart(2,"0")} / ${String(currentList.length).padStart(2,"0")}`;
-    $("#viewerTitle").textContent = w.title || "Untitled";
-    $("#viewerCategory").textContent = w.category || "";
-    $("#viewerMeta").textContent = [w.year,w.medium,w.dimensions].filter(Boolean).join(" · ");
-    $("#viewerDescription").textContent = w.description || w.shortDescription || "No description has been added.";
-    img.src = w.image || ""; img.alt = w.alt || w.title || "Artwork";
-    img.style.display = w.image ? "block" : "none"; $("#viewerEmpty").style.display = w.image ? "none" : "grid";
-    $("#infoToggle").textContent = $("#viewerInfo").classList.contains("visible") ? "Information −" : "Information +";
+    const work = currentList[currentIndex];
+    if (!work || !viewer) return;
+
+    const counter = $("#viewerCounter");
+    if (counter) counter.textContent = `${String(currentIndex + 1).padStart(2, "0")} / ${String(currentList.length).padStart(2, "0")}`;
+    setText("viewerTitle", work.title || "Untitled");
+
+    const categoryRow = $("#viewerCategoryRow");
+    const category = setText("viewerCategory", work.category);
+    if (categoryRow) categoryRow.hidden = !work.category;
+
+    for (const [field, id] of [["year", "viewerYear"], ["medium", "viewerMedium"], ["dimensions", "viewerDimensions"]]) {
+      const value = work[field] || "";
+      const row = $(`#${id}Row`);
+      setText(id, value);
+      if (row) row.hidden = !value;
+    }
+    if (category) category.hidden = !work.category;
+
+    const description = work.description || work.shortDescription || "";
+    const descriptionElement = setText("viewerDescription", description);
+    if (descriptionElement) descriptionElement.hidden = !description;
+
+    if (viewerImage) {
+      viewerImage.onerror = () => {
+        viewerImage.hidden = true;
+        const empty = $("#viewerEmpty");
+        if (empty) {
+          empty.textContent = "This artwork image could not be loaded.";
+          empty.hidden = false;
+        }
+      };
+      viewerImage.hidden = !work.image;
+      viewerImage.alt = work.alt || work.title || "Artwork";
+      if (work.image) {
+        viewerImage.src = work.image;
+        viewerImage.loading = "eager";
+        viewerImage.decoding = "async";
+      }
+    }
+    const empty = $("#viewerEmpty");
+    if (empty) {
+      empty.hidden = Boolean(work.image);
+      if (!work.image) empty.textContent = "No image is available for this work.";
+    }
     resetZoom();
   }
-  function moveViewer(step) { if(!currentList.length) return; currentIndex=(currentIndex+step+currentList.length)%currentList.length; renderViewer(); }
-  function bindCards(container, list) {
-    if(!container) return;
-    container.innerHTML = list.length ? list.map(card).join("") : `<div class="empty-state"><span class="eyebrow">The archive is being prepared</span><h3>Works will appear here.</h3><p>Add your artwork entries and image files in <code>content.js</code>.</p></div>`;
-    $$(".work-card",container).forEach(btn => btn.addEventListener("click", () => {
-      const i=list.findIndex(w=>String(w.id)===btn.dataset.workId); if(i>=0) openViewer(list,i);
-    }));
+
+  function openViewer(list, index, card) {
+    if (!viewer || !list[index]) return;
+    currentList = list;
+    currentIndex = index;
+    opener = card || document.activeElement;
+    renderViewer();
+    pageScrollY = window.scrollY;
+    viewer.classList.add("is-open");
+    viewer.setAttribute("aria-hidden", "false");
+    document.body.classList.add("viewer-open");
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${pageScrollY}px`;
+    document.body.style.width = "100%";
+    $("#viewerClose")?.focus({ preventScroll: true });
   }
+
+  function closeViewer() {
+    if (!viewer) return;
+    viewer.classList.remove("is-open");
+    viewer.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("viewer-open");
+    document.body.style.position = "";
+    document.body.style.top = "";
+    document.body.style.width = "";
+    window.scrollTo({ top: pageScrollY, behavior: "instant" });
+    $("#viewerInfo")?.classList.remove("visible");
+    $("#viewerInfo")?.setAttribute("aria-hidden", "true");
+    $("#viewerInfo")?.setAttribute("inert", "");
+    $("#infoToggle")?.setAttribute("aria-expanded", "false");
+    pointers.clear();
+    gesture = null;
+    resetZoom();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  }
+
+  function moveViewer(step) {
+    if (!currentList.length) return;
+    currentIndex = (currentIndex + step + currentList.length) % currentList.length;
+    renderViewer();
+  }
+
+  function setupHome() {
+    const statement = $("#homeStatement");
+    if (statement) statement.textContent = data.artist?.homeStatement || "";
+
+    const featured = (data.featuredIds || []).map(id => works.find(work => work.id === id)).filter(Boolean);
+    renderCards($("#featuredGrid"), featured.length ? featured : works.slice(0, 3),
+      "A portfolio in progress", "Selected works will appear here as they are added.");
+
+    const hero = featured.find(work => work.image) || works.find(work => work.image);
+    const heroArtwork = $("#heroArtwork");
+    if (heroArtwork) {
+      heroArtwork.replaceChildren();
+      if (hero?.image) {
+        const image = document.createElement("img");
+        image.src = hero.image;
+        image.alt = hero.alt || hero.title || "Selected artwork";
+        image.loading = "eager";
+        image.decoding = "async";
+        image.fetchPriority = "high";
+        image.addEventListener("error", () => {
+          heroArtwork.replaceChildren(makePlaceholder("SELECTED WORK"));
+        });
+        heroArtwork.append(image);
+        setText("heroCaption", [hero.title, hero.year].filter(Boolean).join(" / ") || "Selected work");
+      } else {
+        const placeholder = document.createElement("div");
+        placeholder.className = "hero-art-placeholder";
+        const heading = document.createElement("strong");
+        heading.textContent = "Works coming into view.";
+        const caption = document.createElement("small");
+        caption.textContent = "New work will appear here as it is added.";
+        placeholder.append(heading, caption);
+        heroArtwork.append(placeholder);
+        setText("heroCaption", "Selected work");
+      }
+    }
+  }
+
   function setupCollection() {
-    const grid=$("#collectionGrid"), filters=$("#filters");
-    if(!grid || !filters) return;
-    const cats=data.categories || ["All"];
-    filters.innerHTML=cats.map((c,i)=>`<button class="filter-btn ${i===0?"active":""}" data-filter="${escapeHTML(c)}">${escapeHTML(c)}</button>`).join("");
-    const render=cat=>{
-      const list=cat==="All"?works:works.filter(w=>w.category===cat);
-      currentList=list; grid.innerHTML=list.length?list.map(card).join(""):`<div class="empty-state"><span class="eyebrow">${escapeHTML(cat)}</span><h3>No works in this category yet.</h3><p>Add works to this category in <code>content.js</code>.</p></div>`;
-      $("#workCount").textContent=`${String(list.length).padStart(2,"0")} works`;
-      $$(".work-card",grid).forEach(btn=>btn.addEventListener("click",()=>{const i=list.findIndex(w=>String(w.id)===btn.dataset.workId);if(i>=0)openViewer(list,i)}));
-    };
-    filters.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$$("button",filters).forEach(x=>x.classList.toggle("active",x===b));render(b.dataset.filter)});
+    const grid = $("#collectionGrid");
+    const filters = $("#filters");
+    if (!grid || !filters) return;
+
+    const categories = [...new Set([
+      "All",
+      ...(Array.isArray(data.categories) ? data.categories : []),
+      ...works.map(work => work.category).filter(Boolean)
+    ])];
+    filters.replaceChildren();
+    categories.forEach((category, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `filter-btn${index === 0 ? " active" : ""}`;
+      button.dataset.filter = category;
+      button.textContent = category;
+      button.setAttribute("aria-pressed", String(index === 0));
+      filters.append(button);
+    });
+
+    function render(category) {
+      const list = category === "All" ? works : works.filter(work => work.category === category);
+      currentList = list;
+      renderCards(grid, list,
+        category === "All" ? "The archive is taking shape" : `No ${category.toLowerCase()} works yet`,
+        "Works will appear here as they are added through Pages CMS.");
+      const count = $("#workCount");
+      if (count) {
+        count.textContent = `${String(list.length).padStart(2, "0")} ${list.length === 1 ? "work" : "works"}`;
+        count.setAttribute("aria-live", "polite");
+      }
+    }
+
+    filters.addEventListener("click", event => {
+      const button = event.target.closest("button[data-filter]");
+      if (!button) return;
+      $$(".filter-btn", filters).forEach(item => {
+        const active = item === button;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-pressed", String(active));
+      });
+      render(button.dataset.filter);
+    });
     render("All");
   }
-  function setupHome() {
-    const statement=$("#homeStatement"); if(statement) statement.textContent=data.artist?.homeStatement || "";
-    const manifest=$("#manifestoText"); if(manifest) manifest.textContent="Not everything that disappears is gone. Some things remain as light, weight, memory, or a change in the air.";
-    const featured=(data.featuredIds||[]).map(id=>works.find(w=>w.id===id)).filter(Boolean);
-    bindCards($("#featuredGrid"),featured.length?featured:works.slice(0,3));
-    const hero=works.find(w=>w.image);
-    if(hero && $("#heroArtwork")) { $("#heroArtwork").innerHTML=`<img src="${escapeHTML(hero.image)}" alt="${escapeHTML(hero.alt||hero.title)}">`; $("#heroCaption").textContent=[hero.title,hero.year].filter(Boolean).join(" / "); }
-  }
+
   function setupAbout() {
-    const s=$("#artistStatement"); if(s) s.innerHTML=escapeHTML(data.artist?.statement||"").split(/\n\s*\n/).map(p=>`<p>${p.replace(/\n/g," ")}</p>`).join("");
-    const p=$("#practiceList"); if(p) p.textContent=(data.artist?.practices||[]).join(" / ");
-    const l=$("#artistLocation"); if(l) l.textContent=data.artist?.location||"";
+    const statement = $("#artistStatement");
+    if (statement) {
+      statement.replaceChildren();
+      (data.artist?.statement || "").split(/\n\s*\n/).filter(Boolean).forEach(paragraph => {
+        const element = document.createElement("p");
+        element.textContent = paragraph;
+        statement.append(element);
+      });
+    }
+    const practices = $("#practiceList");
+    if (practices) practices.textContent = (data.artist?.practices || []).join(" / ");
+    const location = $("#artistLocation");
+    if (location) location.textContent = data.artist?.location || "";
   }
+
   function setupContact() {
-    const a=$("#emailLink"), email=data.artist?.email || "YOUR-EMAIL@example.com";
-    if(a){a.href=`mailto:${email}`;a.textContent=`${email} ↗`;}
+    const email = $("#emailLink");
+    if (email) {
+      const address = data.artist?.email || "";
+      email.href = address ? `mailto:${address}` : "";
+      email.textContent = address;
+      email.hidden = !address;
+    }
   }
+
   function setupViewer() {
-    if(!viewer) return;
-    $("#viewerClose").addEventListener("click",closeViewer);
-    $("#viewerPrev").addEventListener("click",()=>moveViewer(-1));
-    $("#viewerNext").addEventListener("click",()=>moveViewer(1));
-    $("#infoToggle").addEventListener("click",()=>{const p=$("#viewerInfo");p.classList.toggle("visible");p.setAttribute("aria-hidden",String(!p.classList.contains("visible")));$("#infoToggle").textContent=p.classList.contains("visible")?"Information −":"Information +";});
-    $("#zoomReset").addEventListener("click",resetZoom);
-    document.addEventListener("keydown",e=>{if(!viewer.classList.contains("is-open"))return;if(e.key==="Escape")closeViewer();if(e.key==="ArrowRight")moveViewer(1);if(e.key==="ArrowLeft")moveViewer(-1);if(e.key==="+"||e.key==="="){scale=Math.min(4,scale+0.5);applyTransform()}if(e.key==="-"){scale=Math.max(1,scale-0.5);applyTransform()}});
-    stage.addEventListener("wheel",e=>{if(!viewer.classList.contains("is-open"))return;e.preventDefault();scale=Math.max(1,Math.min(5,scale+(e.deltaY<0?.15:-.15)));applyTransform()},{passive:false});
-    stage.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;dragging=true;moved=false;startX=e.clientX-tx;startY=e.clientY-ty;stage.classList.add("dragging");});
-    window.addEventListener("pointermove",e=>{if(!dragging)return;const nx=e.clientX-startX,ny=e.clientY-startY;if(Math.abs(nx-tx)+Math.abs(ny-ty)>3)moved=true;tx=nx;ty=ny;applyTransform()});
-    window.addEventListener("pointerup",()=>{dragging=false;stage.classList.remove("dragging")});
-    let touchStartX=0,touchStartY=0,touchStartDist=0,touchScale=1,touchMoved=false;
-    stage.addEventListener("touchstart",e=>{if(e.touches.length===2){touchStartDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);touchScale=scale;return;}const t=e.touches[0];touchStartX=t.clientX;touchStartY=t.clientY;touchMoved=false;},{passive:true});
-    stage.addEventListener("touchmove",e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);scale=Math.max(1,Math.min(5,touchScale*d/(touchStartDist||d)));applyTransform();e.preventDefault();return;}if(scale>1){const t=e.touches[0];tx+=t.clientX-touchStartX;ty+=t.clientY-touchStartY;touchStartX=t.clientX;touchStartY=t.clientY;touchMoved=true;applyTransform();e.preventDefault();}},{passive:false});
-    stage.addEventListener("touchend",e=>{if(e.changedTouches.length && scale===1 && !touchMoved){const dx=e.changedTouches[0].clientX-touchStartX;if(Math.abs(dx)>55)moveViewer(dx<0?1:-1);}});
-    stage.addEventListener("dblclick",()=>{scale=scale===1?2.5:1;tx=0;ty=0;applyTransform()});
+    if (!viewer || !stage || !viewerImage) return;
+    $("#viewerClose")?.addEventListener("click", closeViewer);
+    $("#viewerPrev")?.addEventListener("click", () => moveViewer(-1));
+    $("#viewerNext")?.addEventListener("click", () => moveViewer(1));
+    $("#zoomReset")?.addEventListener("click", resetZoom);
+
+    const info = $("#viewerInfo");
+    const infoToggle = $("#infoToggle");
+    infoToggle?.addEventListener("click", () => {
+      const expanded = !info?.classList.contains("visible");
+      info?.classList.toggle("visible", expanded);
+      info?.setAttribute("aria-hidden", String(!expanded));
+      if (info) {
+        if (expanded) info.removeAttribute("inert");
+        else info.setAttribute("inert", "");
+      }
+      infoToggle.setAttribute("aria-expanded", String(expanded));
+      infoToggle.textContent = expanded ? "Information −" : "Information +";
+    });
+
+    function focusableControls() {
+      return $$('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])', viewer)
+        .filter(element => !element.closest("[hidden]") && element.getClientRects().length);
+    }
+
+    document.addEventListener("keydown", event => {
+      if (!viewer.classList.contains("is-open")) {
+        if (event.key === "Escape") closeMenu();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeViewer();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        moveViewer(1);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        moveViewer(-1);
+      } else if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        scale = Math.min(maxZoom, scale + 0.5);
+        clampPan();
+      } else if (event.key === "-") {
+        event.preventDefault();
+        scale = Math.max(1, scale - 0.5);
+        clampPan();
+      } else if (event.key === "Tab") {
+        const controls = focusableControls();
+        if (!controls.length) return;
+        const first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
+    stage.addEventListener("wheel", event => {
+      if (!viewer.classList.contains("is-open")) return;
+      event.preventDefault();
+      scale = Math.max(1, Math.min(maxZoom, scale + (event.deltaY < 0 ? 0.2 : -0.2)));
+      clampPan();
+    }, { passive: false });
+
+    function distance(first, second) {
+      return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+
+    stage.addEventListener("pointerdown", event => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      stage.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType });
+      if (pointers.size >= 2) {
+        const [first, second] = [...pointers.values()];
+        gesture = {
+          type: "pinch",
+          distance: distance(first, second) || 1,
+          scale,
+          translateX,
+          translateY,
+          pinched: true
+        };
+        lastTouchTap = 0;
+      } else {
+        gesture = {
+          type: scale > 1 || event.pointerType === "mouse" ? "pan" : "swipe",
+          x: event.clientX,
+          y: event.clientY,
+          startX: event.clientX,
+          startY: event.clientY,
+          translateX,
+          translateY,
+          at: Date.now(),
+          moved: false,
+          pinched: false,
+          pointerType: event.pointerType
+        };
+        if (scale > 1) stage.classList.add("dragging");
+      }
+    });
+
+    stage.addEventListener("pointermove", event => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType });
+      if (!gesture) return;
+      if (pointers.size >= 2 && gesture.type === "pinch") {
+        const [first, second] = [...pointers.values()];
+        scale = Math.max(1, Math.min(maxZoom, gesture.scale * distance(first, second) / gesture.distance));
+        translateX = gesture.translateX;
+        translateY = gesture.translateY;
+        clampPan();
+      } else if (pointers.size === 1 && gesture.type === "pan") {
+        const point = pointers.get(event.pointerId);
+        const dx = point.x - gesture.x, dy = point.y - gesture.y;
+        if (Math.abs(dx) + Math.abs(dy) > 3) gesture.moved = true;
+        translateX = gesture.translateX + dx;
+        translateY = gesture.translateY + dy;
+        clampPan();
+      } else if (pointers.size === 1 && gesture.type === "swipe") {
+        const point = pointers.get(event.pointerId);
+        if (Math.abs(point.x - gesture.startX) + Math.abs(point.y - gesture.startY) > 10) gesture.moved = true;
+      }
+    });
+
+    function finishPointer(event) {
+      const finished = gesture;
+      if (event.type === "pointercancel") {
+        pointers.clear();
+        gesture = null;
+        stage.classList.remove("dragging");
+        return;
+      }
+      if (pointers.has(event.pointerId)) {
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType });
+      }
+      const point = pointers.get(event.pointerId);
+      pointers.delete(event.pointerId);
+      stage.classList.remove("dragging");
+
+      if (pointers.size) {
+        const remaining = [...pointers.values()][0];
+        gesture = {
+          type: scale > 1 ? "pan" : "swipe",
+          x: remaining.x,
+          y: remaining.y,
+          startX: remaining.x,
+          startY: remaining.y,
+          translateX,
+          translateY,
+          at: Date.now(),
+          moved: false,
+          pinched: true,
+          pointerType: remaining.type
+        };
+        return;
+      }
+      gesture = null;
+      if (!finished || !point || finished.type === "pinch" || finished.pinched) return;
+
+      const dx = point.x - finished.startX;
+      const dy = point.y - finished.startY;
+      if (finished.type === "swipe" && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        moveViewer(dx < 0 ? 1 : -1);
+        return;
+      }
+      if (finished.pointerType === "touch" && !finished.moved && Date.now() - finished.at < 280) {
+        const now = Date.now();
+        if (now - lastTouchTap < 350) {
+          lastTouchTap = 0;
+          ignoreDoubleClickUntil = now + 500;
+          toggleZoom();
+        } else {
+          lastTouchTap = now;
+        }
+      }
+    }
+    stage.addEventListener("pointerup", finishPointer);
+    stage.addEventListener("pointercancel", finishPointer);
+
+    stage.addEventListener("dblclick", event => {
+      if (event.pointerType === "touch" || Date.now() < ignoreDoubleClickUntil || Date.now() - lastTouchTap < 500) return;
+      toggleZoom();
+    });
+
+    viewer.addEventListener("click", event => {
+      if (event.target === viewer) closeViewer();
+    });
+    window.addEventListener("resize", clampPan);
   }
-  function setupMenu(){const b=$(".menu-toggle"),n=$(".main-nav");if(!b||!n)return;b.addEventListener("click",()=>{const open=n.classList.toggle("open");b.setAttribute("aria-expanded",String(open));b.firstChild.textContent=open?"Close ":"Menu ";});}
-  $("#year") && ($("#year").textContent=new Date().getFullYear());
-  setupHome(); setupCollection(); setupAbout(); setupContact(); setupViewer(); setupMenu();
+
+  function closeMenu() {
+    const button = $(".menu-toggle");
+    const navigation = $(".main-nav");
+    if (!button || !navigation) return;
+    navigation.classList.remove("open");
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", "Open navigation");
+    button.firstChild.textContent = "Menu ";
+  }
+
+  function setupMenu() {
+    const button = $(".menu-toggle");
+    const navigation = $(".main-nav");
+    if (!button || !navigation) return;
+    button.addEventListener("click", () => {
+      const open = navigation.classList.toggle("open");
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+      button.firstChild.textContent = open ? "Close " : "Menu ";
+    });
+    navigation.addEventListener("click", event => {
+      if (event.target.closest("a")) closeMenu();
+    });
+    document.addEventListener("click", event => {
+      if (!navigation.contains(event.target) && !button.contains(event.target)) closeMenu();
+    });
+  }
+
+  const year = $("#year");
+  if (year) year.textContent = new Date().getFullYear();
+  setupHome();
+  setupCollection();
+  setupAbout();
+  setupContact();
+  setupViewer();
+  setupMenu();
 })();

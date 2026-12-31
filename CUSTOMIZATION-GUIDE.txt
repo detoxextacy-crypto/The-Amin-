@@ -1,20 +1,53 @@
-MOHAMMAD AMIN — PORTFOLIO
-=========================
+MOHAMMAD AMIN — PORTFOLIO EDITING
+================================
 
-EDIT YOUR PORTFOLIO
--------------------
-1. Sign in at https://app.pagescms.org/ with GitHub.
-2. Open this repository.
-3. Select Portfolio > Artworks.
+Edit the portfolio in Pages CMS from a phone or computer. You do not need to
+edit code or install an app.
 
-Pages CMS lets you update artwork, artist information, pictures and featured works without editing code.
+OPEN THE PORTFOLIO
+------------------
+1. Visit https://app.pagescms.org/ and sign in with GitHub.
+2. Allow Pages CMS to access this repository if GitHub asks.
+3. Choose the detoxextacy-crypto account and open The-Amin-.
+4. Open Portfolio. The portfolio data is stored in content.json.
 
-PAGES
------
-index.html                 Home page
-collection.html            Artwork archive and category filters
-about.html                 Artist statement and practice
-contact.html               Contact page
-content.json               Portfolio content managed by Pages CMS
-style.css                  Visual styling
-site.js                    Gallery, navigation and viewer interactions
+ADD OR EDIT AN ARTWORK
+----------------------
+1. In Portfolio, open Artworks.
+2. Add an artwork, or tap an existing artwork to edit it.
+3. Upload or replace its picture. Images are stored in the repository's
+   images/ folder; the site uses relative paths such as images/my-work.jpg.
+4. Add a title and choose a category name. Category names should match the
+   Gallery filters list in the same Portfolio content.
+5. Add any year, medium, dimensions or descriptions you want. These details
+   are optional. Turn on Show on home page to feature a work.
+6. Save the changes in Pages CMS. Pages CMS commits them to GitHub; when Pages
+   is enabled, the GitHub Actions workflow publishes the update automatically.
+7. Remove an artwork from its list controls. If drag handles are shown, use
+   them to reorder artworks; the website follows the list order.
+
+EDIT ARTIST INFORMATION AND CATEGORIES
+--------------------------------------
+In Portfolio, edit About you to update the artist name, location, email,
+phone, practices, home-page text and artist statement. The existing statement
+is preserved in the content unless you change it.
+
+Edit Gallery filters to update the category filters shown on the Works page.
+When using a custom category, use the same spelling in the artwork's Category
+field and in Gallery filters. Category is a text field so custom filter names
+remain available without changing a fixed dropdown list.
+
+IF THE REPOSITORY OR CONTENT IS MISSING
+---------------------------------------
+- Confirm Pages CMS is signed in to the GitHub account that can access
+  detoxextacy-crypto/The-Amin-.
+- Approve Pages CMS access to the repository in GitHub's authorization screen.
+- Confirm the repository contains .pages.yml and content.json on its main
+  branch. Reopen or refresh the repository in Pages CMS.
+- If GitHub Pages is not enabled, ask a repository administrator to open
+  Settings > Pages and choose GitHub Actions as the build and deployment
+  source. The site is not published until a deployment succeeds.
+
+The website's editable content is in content.json. Uploaded artwork files
+belong in images/. The site does not contain sample artworks; add only real
+works and images supplied by the artist.

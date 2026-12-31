@@ -13,28 +13,24 @@ content:
         type: object
         list: true
         fields:
-          - { name: image, label: Picture, type: image }
-          - { name: title, label: Title, type: string }
-          - name: category
-            label: Category
-            type: select
-            options:
-              values: [Painting, Drawing, Sculpture, Glass, Jewellery]
-          - { name: year, label: Year, type: string }
-          - { name: medium, label: Medium, type: string }
-          - { name: dimensions, label: Dimensions, type: string }
-          - { name: shortDescription, label: Short description, type: string }
-          - { name: description, label: Full description, type: text }
-          - { name: featured, label: Show on home page, type: boolean }
+          - { name: image, label: Picture, type: image, required: true }
+          - { name: title, label: Title, type: string, required: true }
+          - { name: category, label: Category (match Gallery filters), type: string, required: false }
+          - { name: year, label: Year, type: string, required: false }
+          - { name: medium, label: Medium, type: string, required: false }
+          - { name: dimensions, label: Dimensions, type: string, required: false }
+          - { name: shortDescription, label: Short description, type: string, required: false }
+          - { name: description, label: Full description, type: text, required: false }
+          - { name: featured, label: Show on home page, type: boolean, required: false }
       - name: artist
         label: About you
         type: object
         fields:
-          - { name: name, label: Name, type: string }
-          - { name: location, label: Location, type: string }
-          - { name: email, label: Email, type: string }
-          - { name: phone, label: Phone, type: string }
-          - { name: practices, label: Practices, type: string, list: true }
-          - { name: homeStatement, label: Home page text, type: text }
-          - { name: statement, label: Artist statement, type: text }
+          - { name: name, label: Name, type: string, required: false }
+          - { name: location, label: Location, type: string, required: false }
+          - { name: email, label: Email, type: string, required: false }
+          - { name: phone, label: Phone, type: string, required: false }
+          - { name: practices, label: Practices, type: string, list: true, required: false }
+          - { name: homeStatement, label: Home page text, type: text, required: false }
+          - { name: statement, label: Artist statement, type: text, required: false }
       - { name: categories, label: Gallery filters, type: string, list: true }

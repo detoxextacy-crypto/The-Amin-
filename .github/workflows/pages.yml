@@ -26,11 +26,20 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Prepare site artifact
+        run: |
+          mkdir -p _site/images
+          cp index.html collection.html about.html contact.html content.js content.json site.js style.css *.svg .nojekyll _site/
+          cp -R images/. _site/images/
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site/
+          include-hidden-files: true
 
       - name: Deploy to GitHub Pages
         id: deployment
